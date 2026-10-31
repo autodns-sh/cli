@@ -33,8 +33,8 @@ Description:
   With --key, the given API key (created in the panel) is saved directly.
 
   Credentials are saved to ~/.config/autodns/token.json. Access tokens are
-  short-lived and refreshed automatically; manual keys never expire until
-  revoked in the panel.
+  short-lived and refreshed automatically; manual keys remain usable until
+  their configured expiry or revocation in the panel.
 `
 
 const deviceCodeGrant = "urn:ietf:params:oauth:grant-type:device_code"
@@ -314,8 +314,8 @@ func pollDeviceToken(server, clientID, deviceCode string) (*savedToken, bool, er
 func tokenFromResponse(tr oauthTokenResponse, server, clientID string) (*savedToken, bool, error) {
 	switch tr.Error {
 	case "":
-		if tr.AccessToken == "" {
-			return nil, true, nil
+		if !strings.HasPrefix(tr.AccessToken, "adns_t1_") {
+			return nil, false, fmt.Errorf("OAuth response did not contain an AutoDNS access token")
 		}
 		tok := &savedToken{
 			AccessToken:  tr.AccessToken,
@@ -328,6 +328,9 @@ func tokenFromResponse(tr oauthTokenResponse, server, clientID string) (*savedTo
 		}
 		if tr.ExpiresIn > 0 {
 			tok.ExpiresAt = time.Now().Add(time.Duration(tr.ExpiresIn) * time.Second)
+		}
+		if err := validateSavedToken(tok); err != nil {
+			return nil, false, err
 		}
 		return tok, false, nil
 	case "authorization_pending", "slow_down":
@@ -342,15 +345,17 @@ func tokenFromResponse(tr oauthTokenResponse, server, clientID string) (*savedTo
 }
 
 // refreshIfNeeded exchanges the refresh token when the access token is
-// expired or close to expiry. Manual adns_k1_ keys have no ExpiresAt and
-// are returned unchanged; legacy GitHub tokens likewise pass through so
-// existing logins keep working against the JSON API.
+// expired or close to expiry. Manual adns_k1_ keys are returned unchanged.
+// Unsupported or incomplete credentials fail before any network request.
 //
 // Rotation is serialized across concurrent CLI processes with a lock file:
 // the server rejects refresh-token reuse, so a loser of the race reloads the
 // freshly saved token instead of failing with invalid_grant.
 func refreshIfNeeded(tok *savedToken) (*savedToken, error) {
-	if tok.ExpiresAt.IsZero() || tok.RefreshToken == "" || tok.Server == "" {
+	if err := validateSavedToken(tok); err != nil {
+		return nil, err
+	}
+	if strings.HasPrefix(tok.AccessToken, "adns_k1_") {
 		return tok, nil
 	}
 	if time.Until(tok.ExpiresAt) > 2*time.Minute {
@@ -366,14 +371,13 @@ func refreshIfNeeded(tok *savedToken) (*savedToken, error) {
 	// Another process may have refreshed while we waited for the lock.
 	fresh, err := readTokenFile()
 	if err != nil {
-		fresh = tok // unreadable; proceed with what we have
+		return nil, fmt.Errorf("reloading credentials: %w", err)
 	}
-	if fresh.AccessToken != tok.AccessToken &&
-		(fresh.ExpiresAt.IsZero() || time.Until(fresh.ExpiresAt) > 2*time.Minute) {
+	if strings.HasPrefix(fresh.AccessToken, "adns_k1_") || time.Until(fresh.ExpiresAt) > 2*time.Minute {
 		return fresh, nil
 	}
 
-	tr, err := postOAuthJSON[oauthTokenResponse](context.Background(), tok.Server+"/oauth/token",
+	tr, err := postOAuthJSON[oauthTokenResponse](context.Background(), fresh.Server+"/oauth/token",
 		url.Values{
 			"grant_type":    {"refresh_token"},
 			"refresh_token": {fresh.RefreshToken},
@@ -385,7 +389,7 @@ func refreshIfNeeded(tok *savedToken) (*savedToken, error) {
 	if tr.Error != "" {
 		return nil, fmt.Errorf("refresh failed (%s) — run 'autodns login' again", tr.Error)
 	}
-	next, pending, err := tokenFromResponse(tr, tok.Server, tok.ClientID)
+	next, pending, err := tokenFromResponse(tr, fresh.Server, fresh.ClientID)
 	if err != nil {
 		return nil, err
 	}
@@ -413,5 +417,29 @@ func readTokenFile() (*savedToken, error) {
 	if err := json.Unmarshal(data, &tok); err != nil {
 		return nil, err
 	}
+	if err := validateSavedToken(&tok); err != nil {
+		return nil, err
+	}
 	return &tok, nil
+}
+
+// validateSavedToken keeps unsupported credentials out of both API and refresh requests.
+func validateSavedToken(tok *savedToken) error {
+	if tok == nil {
+		return fmt.Errorf("missing credentials — run 'autodns login'")
+	}
+	switch {
+	case strings.HasPrefix(tok.AccessToken, "adns_k1_"):
+		if len(tok.AccessToken) <= len("adns_k1_") {
+			return fmt.Errorf("incomplete API key — run 'autodns login'")
+		}
+		return nil
+	case strings.HasPrefix(tok.AccessToken, "adns_t1_"):
+		if len(tok.AccessToken) <= len("adns_t1_") || tok.ExpiresAt.IsZero() || tok.RefreshToken == "" || tok.Server == "" || tok.ClientID == "" || !strings.EqualFold(tok.TokenType, "Bearer") {
+			return fmt.Errorf("incomplete OAuth credentials — run 'autodns login'")
+		}
+		return nil
+	default:
+		return fmt.Errorf("this saved credential is no longer supported. Run 'autodns login'")
+	}
 }

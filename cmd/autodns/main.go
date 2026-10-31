@@ -48,6 +48,9 @@ func main() {
 }
 
 func saveToken(tok *savedToken) error {
+	if err := validateSavedToken(tok); err != nil {
+		return err
+	}
 	dir := filepath.Join(os.Getenv("HOME"), ".config", "autodns")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return fmt.Errorf("creating config dir: %w", err)

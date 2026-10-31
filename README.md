@@ -33,7 +33,7 @@ autodns login --key adns_k1_...    # save a manually created API key instead
 The device flow works on headless machines: no browser or localhost redirect is
 needed on the machine running the CLI — you approve on any device that has one.
 Access tokens are short-lived and refreshed automatically via a rotating
-refresh token. Manual API keys never expire until revoked in the panel.
+refresh token. Manual API keys remain usable until their configured expiry or revocation.
 
 The OAuth client registration is cached at `~/.config/autodns/client.json`.
 
@@ -128,3 +128,12 @@ make release
 ## License
 
 MIT; see [LICENSE](LICENSE).
+
+## Upgrading an existing login
+
+GitHub tokens are no longer supported as AutoDNS API credentials. If a command
+reports that the saved credential is unsupported, run `autodns login` and approve
+the device flow. Successful login replaces the local credential and appears as
+**autodns-cli** under **Connected apps** on the API Access page. Commands do not
+start interactive login automatically or delete credentials when validation fails.
+GitHub remains available as a browser sign-in provider.

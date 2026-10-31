@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -256,19 +255,11 @@ func formatRecord(r zoneRecord) string {
 }
 
 func loadToken() (*savedToken, error) {
-	path := filepath.Join(os.Getenv("HOME"), ".config", "autodns", "token.json")
-	data, err := os.ReadFile(path)
+	tok, err := readTokenFile()
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", path, err)
+		return nil, fmt.Errorf("reading credentials: %w", err)
 	}
-	var tok savedToken
-	if err := json.Unmarshal(data, &tok); err != nil {
-		return nil, fmt.Errorf("parsing token file: %w", err)
-	}
-	if tok.AccessToken == "" {
-		return nil, fmt.Errorf("token file has no access_token")
-	}
-	return refreshIfNeeded(&tok)
+	return refreshIfNeeded(tok)
 }
 
 func envOrDefault(key, fallback string) string {
