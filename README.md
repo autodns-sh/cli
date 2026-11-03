@@ -18,7 +18,8 @@ Use `autodns list --json` for scripts, or `autodns list --help` for command opti
 ```sh
 autodns login
 autodns list [--json] [--api-url URL]
-autodns import [--dry-run] [--api-url URL] <zone-file>
+autodns create <domain-name> [--api-url URL]
+autodns import <domain-name> <zone-file> [--dry-run] [--merge] [--api-url URL]
 autodns edit [--api-url URL] <domain-name>
 autodns help
 ```
@@ -62,7 +63,9 @@ example.org  8
 
 Empty accounts produce `0 domains / 0 records` in table mode or `[]` in JSON mode. Counts come from a separate API request per domain and exclude synthesized authoritative SOA and NS records. If any request fails, the command exits nonzero without printing partial results. The listing does not report provider or synchronization state.
 
-`import` treats a BIND zone file as desired state. The server computes the DNS diff and applies it unless `--dry-run` is set.
+Create the domain first with `autodns create example.com`, then run
+`autodns import example.com zone.txt`. The target must already exist and match
+the file’s zone. `import` treats a BIND zone file as desired state. The server computes the DNS diff and applies it unless `--dry-run` is set.
 
 `edit` fetches the existing records for a domain, opens a temporary BIND-style zone file in `$VISUAL`, `$EDITOR`, or `vi`, shows the diff, and applies it after confirmation.
 
@@ -137,3 +140,12 @@ the device flow. Successful login replaces the local credential and appears as
 **autodns-cli** under **Connected apps** on the API Access page. Commands do not
 start interactive login automatically or delete credentials when validation fails.
 GitHub remains available as a browser sign-in provider.
+
+## Import upgrade
+
+Imports now require an explicit domain name and use the domain-scoped API.
+Upgrade the CLI with the service; older unscoped requests receive 410 Gone.
+By default records absent from the file are deleted. Add `--merge` to keep them:
+`autodns import example.com zone.txt --merge --dry-run`. Matching record TTLs
+are updated; different values are distinct records and are retained in merge mode.
+`edit` continues to reconcile the whole file, including deletions.

@@ -15,6 +15,7 @@ Usage:
 Commands:
   login     Authenticate (device flow, or --key with a panel API key)
   list      List accessible domains and their record counts
+  create    Create an empty domain
   import    Import a BIND zone file (idempotent apply)
   edit      Edit an existing domain in your terminal editor
   help      Show this help message
@@ -34,6 +35,8 @@ func main() {
 		runLogin(os.Args[2:])
 	case "list":
 		runList(os.Args[2:])
+	case "create":
+		runCreate(os.Args[2:])
 	case "import":
 		runImport(os.Args[2:])
 	case "edit":

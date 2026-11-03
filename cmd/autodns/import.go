@@ -16,14 +16,17 @@ import (
 const importUsage = `autodns import — Import a BIND zone file
 
 Usage:
-  autodns import <file> [flags]
+  autodns import <domain-name> <file> [flags]
 
 Flags:
+  --merge         Keep records absent from the file
   --dry-run       Compute and print the diff without writing
   --api-url URL   AutoDNS API base URL (default: $AUTODNS_API_URL or https://app.autodns.sh)
   --help          Show this help message
 
 Description:
+  The target domain must already exist (autodns create <domain-name>).
+  By default records absent from the file are deleted; --merge retains them.
   Idempotent import: the zone file is the desired state. The server computes a
   diff between your zone file and the current records, then applies it. Re-running
   import on an already-imported zone is a harmless no-op.
@@ -75,6 +78,8 @@ var apiHTTPClient = &http.Client{Timeout: 60 * time.Second}
 func runImport(args []string) {
 	var (
 		path   string
+		domain string
+		merge  bool
 		dryRun bool
 		apiURL = envOrDefault("AUTODNS_API_URL", "https://app.autodns.sh")
 	)
@@ -85,6 +90,8 @@ func runImport(args []string) {
 		case a == "--help", a == "-h":
 			fmt.Print(importUsage)
 			os.Exit(0)
+		case a == "--merge":
+			merge = true
 		case a == "--dry-run":
 			dryRun = true
 		case a == "--api-url":
@@ -98,6 +105,10 @@ func runImport(args []string) {
 		case strings.HasPrefix(a, "--"):
 			fatal("autodns: unknown flag %q", a)
 		default:
+			if domain == "" {
+				domain = a
+				continue
+			}
 			if path != "" {
 				fatal("autodns: unexpected argument %q (only one zone file can be imported at a time)", a)
 			}
@@ -119,7 +130,15 @@ func runImport(args []string) {
 		fatal("autodns: not logged in (%v). Run 'autodns login' first.", err)
 	}
 
-	diff, err := postZone(context.Background(), apiURL, tok.AccessToken, zoneBytes, dryRun)
+	target, err := findEditableDomain(context.Background(), apiURL, tok.AccessToken, strings.TrimSuffix(domain, "."))
+	if err != nil {
+		fatal("autodns: %v; create the domain first with autodns create", err)
+	}
+	mode := "replace"
+	if merge {
+		mode = "merge"
+	}
+	diff, err := postZone(context.Background(), apiURL, tok.AccessToken, target.ID, zoneBytes, dryRun, mode)
 	if err != nil {
 		fatal("autodns: %v", err)
 	}
@@ -127,11 +146,14 @@ func runImport(args []string) {
 	printDiff(diff, dryRun)
 }
 
-func postZone(ctx context.Context, apiURL, token string, body []byte, dryRun bool) (*zoneDiff, error) {
-	endpoint, err := url.Parse(strings.TrimRight(apiURL, "/") + "/api/v1/domains/import")
+func postZone(ctx context.Context, apiURL, token, domainID string, body []byte, dryRun bool, mode string) (*zoneDiff, error) {
+	endpoint, err := url.Parse(strings.TrimRight(apiURL, "/") + "/api/v1/domains/" + url.PathEscape(domainID) + "/import")
 	if err != nil {
 		return nil, fmt.Errorf("bad api-url: %w", err)
 	}
+	q := endpoint.Query()
+	q.Set("mode", mode)
+	endpoint.RawQuery = q.Encode()
 	if dryRun {
 		q := endpoint.Query()
 		q.Set("dry_run", "1")

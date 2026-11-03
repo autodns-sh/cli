@@ -208,7 +208,7 @@ func (api *editTestAPI) handle(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(api.domains)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/domains/d1/records":
 		json.NewEncoder(w).Encode(api.records)
-	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/domains/import":
+	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/domains/d1/import":
 		api.handleImport(w, r)
 	default:
 		http.NotFound(w, r)

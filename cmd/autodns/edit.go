@@ -161,7 +161,7 @@ func editDomain(ctx context.Context, opts editOptions) error {
 	}
 	initial := []byte(renderEditableZone(domain.Name, records))
 
-	initialDiff, err := postZone(ctx, opts.APIURL, token, initial, true)
+	initialDiff, err := postZone(ctx, opts.APIURL, token, domain.ID, initial, true, "replace")
 	if err != nil {
 		return fmt.Errorf("checking current zone: %w", err)
 	}
@@ -202,7 +202,7 @@ func editDomain(ctx context.Context, opts editOptions) error {
 		cleanupTemp = false
 		return fmt.Errorf("refreshing credentials: %w (edited file kept at %s)", err, path)
 	}
-	diff, err := postZone(ctx, opts.APIURL, token, edited, true)
+	diff, err := postZone(ctx, opts.APIURL, token, domain.ID, edited, true, "replace")
 	if err != nil {
 		cleanupTemp = false
 		return fmt.Errorf("checking edited zone: %w (edited file kept at %s)", err, path)
@@ -224,7 +224,7 @@ func editDomain(ctx context.Context, opts editOptions) error {
 		cleanupTemp = false
 		return fmt.Errorf("refreshing credentials: %w (edited file kept at %s)", err, path)
 	}
-	applied, err := postZone(ctx, opts.APIURL, token, edited, false)
+	applied, err := postZone(ctx, opts.APIURL, token, domain.ID, edited, false, "replace")
 	if err != nil {
 		cleanupTemp = false
 		return fmt.Errorf("applying edited zone: %w (edited file kept at %s)", err, path)
