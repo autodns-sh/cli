@@ -15,7 +15,7 @@ Usage:
 Commands:
   login     Authenticate (device flow, or --key with a panel API key)
   list      List accessible domains and their record counts
-  create    Create an empty domain
+  create    Create a DNS zone
   import    Import a BIND zone file (idempotent apply)
   edit      Edit an existing domain in your terminal editor
   help      Show this help message

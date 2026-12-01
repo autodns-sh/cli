@@ -13,7 +13,9 @@ import (
 
 const createUsage = `autodns create <domain-name> [--api-url URL]
 
-Create an empty domain before adding records or importing a zone file.
+Create a DNS zone. When you can edit its AutoDNS parent, creating a child
+switches its delegation immediately and moves the parent's records at and below
+the child name into the new zone. An alias at the child name is replaced.
 Uses the credentials saved by autodns login.
 `
 
