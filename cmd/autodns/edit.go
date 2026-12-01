@@ -28,7 +28,7 @@ Flags:
 Description:
   Fetches the current records for an existing domain, opens them as a BIND-style
   zone file in $VISUAL, $EDITOR, or vi, then shows the computed DNS diff before
-  applying it. SOA, NS, and serial are managed by autodns; you do not edit or
+  applying it. SOA, apex NS, and serial are managed by autodns; you do not edit or
   increment serial numbers manually.
 `
 
@@ -324,7 +324,7 @@ func renderEditableZone(domain string, records []apiRecord) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "$ORIGIN %s.\n", domain)
 	fmt.Fprintf(&b, "$TTL 3600\n")
-	fmt.Fprintf(&b, "; Edit records below. SOA, NS, and serial are managed by autodns.\n")
+	fmt.Fprintf(&b, "; Edit records below. SOA, apex NS, and serial are managed by autodns.\n")
 	fmt.Fprintf(&b, "; Format: name ttl IN type value\n\n")
 
 	for _, r := range records {

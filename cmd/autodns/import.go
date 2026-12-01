@@ -31,7 +31,7 @@ Description:
   diff between your zone file and the current records, then applies it. Re-running
   import on an already-imported zone is a harmless no-op.
 
-  SOA and NS records in the source zone are ignored (autodns synthesizes its
+  SOA and apex NS records in the source zone are ignored (autodns synthesizes its
   own authoritative records). Exact-duplicate records are collapsed.
 
   Authentication: uses the token saved by "autodns login" at
